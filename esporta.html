@@ -26,10 +26,11 @@ button:disabled{opacity:.4}
 <h1>Esporta i carichi</h1>
 <p id="info" class="mute">Cerco i dati salvati in questo browser…</p>
 <button id="invia" disabled>Invia ad Alfredo</button>
+<button id="scarica" class="sec" disabled>Scarica il file</button>
 <button id="copia" class="sec" disabled>Copia il testo</button>
 <p id="stato"></p>
 </div>
-<p class="mute">Si apre il menu Condividi: scegli Telegram e poi la chat di Alfredo. Come didascalia scrivi "solo da salvare": l'import nelle daily lo facciamo dal Mac.</p>
+<p class="mute">Invia ad Alfredo apre il menu Condividi: scegli Telegram e poi la chat di Alfredo. Nella chat deve comparire un file scheda-massa, non solo una scritta. Se arriva solo la scritta, usa Scarica il file e poi mandalo dalla graffetta di Telegram, alla voce File. Come didascalia scrivi "solo da salvare".</p>
 </main>
 <script>
 const K = "scheda-massa-v1";
@@ -75,7 +76,7 @@ function scarica() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
-  stato("File scaricato: mandalo ad Alfredo su Telegram come file.", true);
+  stato("File scaricato. In Telegram, nella chat di Alfredo: graffetta, File, e scegli scheda-massa dai download.", true);
 }
 
 function stato(t, ok) {
@@ -89,8 +90,11 @@ if (!sedute.length) {
   const periodo = date.length ? ` dal ${date[0]} al ${date[date.length - 1]}` : "";
   $("info").textContent = `Trovate ${sedute.length} sedute${periodo}.`;
   $("invia").disabled = false;
+  $("scarica").disabled = false;
   $("copia").disabled = false;
 }
+
+$("scarica").addEventListener("click", scarica);
 
 $("invia").addEventListener("click", async () => {
   const f = [file("text/markdown"), file("text/plain")].find(
@@ -98,7 +102,7 @@ $("invia").addEventListener("click", async () => {
   );
   if (!f) return scarica();
   try {
-    await navigator.share({ files: [f], title: "Scheda massa" });
+    await navigator.share({ files: [f] });
     stato("Fatto. Se hai scelto la chat di Alfredo, il file è arrivato.", true);
   } catch (e) {
     if (e && e.name === "AbortError") stato("Annullato.");

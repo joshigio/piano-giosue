@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Esporta i carichi</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#121315);--card:light-dark(#fff,#1f2023);--ink:light-dark(#111,#f1f1f1);--mute:light-dark(#62656b,#a3a6ab);--acc:#ff4f00;--ok:light-dark(#0b7a3b,#4cc37e)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,system-ui,sans-serif}
+main{max-width:460px;margin:0 auto;padding:28px 20px}
+.card{background:var(--card);border-radius:16px;padding:20px}
+h1{font-size:22px;margin:0 0 8px}
+p{margin:8px 0}
+.mute{color:var(--mute)}
+button{width:100%;margin-top:14px;padding:16px;border:0;border-radius:12px;font-size:17px;font-weight:600;background:var(--acc);color:#fff}
+button.sec{background:transparent;color:var(--ink);border:1px solid var(--mute)}
+button:disabled{opacity:.4}
+#stato{min-height:1.4em}
+.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<main>
+<div class="card">
+<h1>Esporta i carichi</h1>
+<p id="info" class="mute">Cerco i dati salvati in questo browser…</p>
+<button id="invia" disabled>Invia ad Alfredo</button>
+<button id="copia" class="sec" disabled>Copia il testo</button>
+<p id="stato"></p>
+</div>
+<p class="mute">Si apre il menu Condividi: scegli Telegram e poi la chat di Alfredo. Come didascalia scrivi "solo da salvare": l'import nelle daily lo facciamo dal Mac.</p>
+</main>
+<script>
+const K = "scheda-massa-v1";
+const $ = (id) => document.getElementById(id);
+const oggi = new Date().toLocaleDateString("sv-SE");
+
+function leggi(nome) {
+  try { return JSON.parse(localStorage.getItem(K + nome) || "null"); } catch (e) { return null; }
+}
+
+const logs = leggi("-logs") || {};
+const pref = leggi("-pref");
+const sedute = Object.values(logs).filter((L) =>
+  L && L.sets && Object.values(L.sets).some((serie) => (serie || []).some((s) => s && (s[0] || s[1])))
+);
+const date = sedute.map((L) => L.date).filter(Boolean).sort();
+
+function testo() {
+  const periodo = date.length ? `, dal ${date[0]} al ${date[date.length - 1]}` : "";
+  return [
+    "# Export Scheda massa",
+    "",
+    `Esportato il ${oggi} dal telefono. Sedute con dati: ${sedute.length}${periodo}.`,
+    "Archivio dei carichi della vecchia app, da importare nelle daily dalle sessioni sul Mac.",
+    "",
+    "```json",
+    JSON.stringify({ app: K, esportato: oggi, logs, pref }, null, 1),
+    "```",
+    "",
+  ].join("\n");
+}
+
+function file(tipo) {
+  return new File([testo()], `scheda-massa-${oggi}.md`, { type: tipo });
+}
+
+function scarica() {
+  const url = URL.createObjectURL(file("text/markdown"));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `scheda-massa-${oggi}.md`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  stato("File scaricato: mandalo ad Alfredo su Telegram come file.", true);
+}
+
+function stato(t, ok) {
+  $("stato").textContent = t;
+  $("stato").className = ok ? "ok" : "";
+}
+
+if (!sedute.length) {
+  $("info").textContent = "Nessun carico trovato in questo browser. Apri questa pagina nello stesso browser e sullo stesso telefono dove usavi la scheda.";
+} else {
+  const periodo = date.length ? ` dal ${date[0]} al ${date[date.length - 1]}` : "";
+  $("info").textContent = `Trovate ${sedute.length} sedute${periodo}.`;
+  $("invia").disabled = false;
+  $("copia").disabled = false;
+}
+
+$("invia").addEventListener("click", async () => {
+  const f = [file("text/markdown"), file("text/plain")].find(
+    (x) => navigator.canShare && navigator.canShare({ files: [x] })
+  );
+  if (!f) return scarica();
+  try {
+    await navigator.share({ files: [f], title: "Scheda massa" });
+    stato("Fatto. Se hai scelto la chat di Alfredo, il file è arrivato.", true);
+  } catch (e) {
+    if (e && e.name === "AbortError") stato("Annullato.");
+    else scarica();
+  }
+});
+
+$("copia").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(testo());
+    stato("Testo copiato.", true);
+  } catch (e) {
+    stato("Non riesco a copiare: usa Invia ad Alfredo.");
+  }
+});
+</script>
+</body>
+</html>
